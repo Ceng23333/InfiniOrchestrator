@@ -1,0 +1,125 @@
+# AutoHelix DSH harness (refined spec)
+
+**Status:** harness-layer contract for running AutoHelix campaigns on DeepSeek
+Harness (DSH) as the soft-harness controller.
+**Schema id:** `autohelix-baseline-1`
+**Companions:** [`performance-promotion-e2e.md`](performance-promotion-e2e.md)
+(normative promotion SOP), [`../../autohelix/source-edit.yaml`](../../autohelix/source-edit.yaml)
+(protocol example), [`../../.dsh/skills/`](../../.dsh/skills/) (the DSH-native
+controller skills — DSH discovers `<projectRoot>/.dsh/skills` automatically).
+
+The reference implementation is the `@local/autohelix-harness` DSH bundle
+(local workspace, not checked in here). This document is the repo-side
+specification it implements; where the two disagree, the bundle's installed
+behavior is the running truth and this doc should be updated.
+
+## Principle: hard trace & parse, soft driving
+
+The harness splits by trust:
+
+- **HARD — parse.** Every `metrics[].command` runs through the harness observe
+  tool, which parses `##autohelix[name=number]` in host code. The controller
+  never restates a number the tool did not return; running the observe command
+  through a raw shell to dodge a failed parse is forbidden.
+- **HARD — trace.** Every iteration ledger record is written by the harness
+  trace tool, which validates the record against the ledger contract before
+  appending. A rejected record writes nothing, so the ledger duty stays
+  visibly open.
+- **HARD — baseline.** The campaign measures against one predefined,
+  reproducible, pinned baseline (below). Tampered or unpinned baselines fail
+  observations closed.
+- **SOFT — driving.** Choosing the `top_path` lever, editing within
+  `scope.editable`, rebuilding/restarting the candidate, running the
+  constraints, and deciding gate outcomes stay with the controller (agent),
+  exactly as `source-edit.yaml` prescribes. The harness never picks a lever;
+  it only refuses to certify what the controller cannot prove.
+
+## Observation contract and downstream routing
+
+An observation is not only "parse + trace". Each observe result carries a
+machine-computed `downstream`:
+
+| `downstream` | Condition | Required action |
+|---|---|---|
+| `trace` | parsed `ok`, goal not met | ledger + metric gates as the loop prescribes |
+| `surpass_stop` | goal check met (e.g. unprofiled `primary_wall_ratio >= 1.0`) | stop the loop, record the stop, humans decide ship |
+| `bugfix` | command-level failure (nonzero exit, timeout, abort), or baseline unusable | measurement infrastructure / candidate health / baseline is broken: root-cause, fix, re-observe. **Never** a ledger verdict, never a lever revert from this observation |
+| `parse_fix` | exit 0 but required `##autohelix` lines missing or malformed | observe script or wiring is broken: fix, re-observe. Also not a ledger verdict |
+
+Goal check: `{ metric, direction: "higher"|"lower", threshold }` — either
+passed per call or, preferred, taken from the pinned baseline's stored goal.
+
+## Ledger contract extensions
+
+Beyond the source-edit-spec-2 verdicts:
+
+- `verdict: "surpass_stop"` — records a goal-met stop; requires
+  `metrics_after` (the goal-meting observation), no `metrics_before`, no
+  paths.
+- `lever_kind: "none"` — observe-only / stop records.
+
+Everything else is unchanged: `accept` requires before/after metric maps;
+`constraint_failed` requires `failed_constraint`; `lever_kind: "source"`
+requires `paths_changed`.
+
+## Predefined reproducible baseline (`autohelix-baseline-1`)
+
+The runtime may vary (thermal, host moves, noise), so the baseline is
+**reproducible rather than completely frozen**. The document splits by
+mutability:
+
+| Field | Mutability |
+|---|---|
+| `source` (reproduction recipe: `{ kind: "observe", command, workdir?, timeout_ms? }`), `goal`, `pin_label`, `tolerance_pct` | **Pinned definition** — immutable; only a human-justified `override_reason` (traced as its own event) may change it |
+| `values`, `values_meta` | **Reproducible snapshot** — refreshed only through reproduction; never hand-edited mid-campaign |
+| `integrity` | Canonical sha256 over the sorted document (computed by the tool on every write; readers recompute to detect tampering) |
+
+Lifecycle:
+
+1. `baseline.set` — declare once (values snapshot, goal/stop rule,
+   `pin_label` from the yaml `pin_baseline`, recipe, tolerance) and **pin
+   before iteration 1**. Pinning freezes the definition, not the noise.
+2. `baseline.reproduce` — re-run the recorded recipe; per-metric drift vs the
+   snapshot decides:
+   - drift ≤ `tolerance_pct` (default 5) → snapshot refreshed
+     (`values_meta.op: "reproduce"`; noise absorbed, future ratios stay
+     honest);
+   - drift > tolerance → refused, baseline untouched, measured drift returned
+     (`trace: reproduce_drift`); only a human re-pins via
+     `accept_drift: true` + `drift_reason` (host move, runtime change) →
+     `trace: reproduce_update`, `values_meta.accepted_drift: true`.
+   Reproduce at campaign start, after a host move, or whenever runtime
+   variance is suspected — before trusting any ratio.
+3. Observations reference the baseline by path: integrity and pin state are
+   verified **before** the command runs; an unpinned/tampered baseline fails
+   the observation (`failure_class: "baseline"`, `downstream: "bugfix"`), and
+   every reference is traced (`reference` events) and stamped with the
+   baseline hash it ran against.
+
+Trace events on `baseline-trace.jsonl`: `create`, `create+pin`, `pin`,
+`update`, `override`, `reproduce`, `reproduce_update`, `reproduce_drift`,
+`reproduce_failed`, `integrity_fail`, `reference`. A gap in the local facts
+or an unexplained baseline change must be explainable from this trace.
+Inspect state read-only with `baseline.get`. See
+[`../../autohelix/baseline.example.json`](../../autohelix/baseline.example.json).
+
+## Facts appendix
+
+Sync and review follow the converged promotion-facts contract:
+[`../../.cursor/skills/performance-promotion-loop/facts.md`](../../.cursor/skills/performance-promotion-loop/facts.md)
+(`promo-facts-1`) and
+[`../../.cursor/skills/performance-promotion-loop/review.md`](../../.cursor/skills/performance-promotion-loop/review.md)
+(vanilla review page, `#promo-facts` embed + `fetch-config.json`). The DSH
+tools enforce the compact pull policy mechanically (summaries only, ~2 MiB
+soft cap, raw traces refused; every staged artifact hash-recorded) and compute
+every number on the review page. Boundaries: re-sync before ranking input;
+review pages are chat-glance surfaces, not the campaign record.
+
+## Relationship to `autohelix run`
+
+The DSH soft-harness replaces the harness **agent/controller**: it runs the
+closed loop itself and must not invoke `autohelix run`, `autohelix watch`, or
+`codex exec` as the loop owner. Measure tools
+(`harness/bin/parse-promo-facts`, `run-promotion-loop-step`, `rank-promotion`,
+`emit-promo-facts`) remain the evidence source, invoked through the shell,
+unchanged. Humans decide ship.
