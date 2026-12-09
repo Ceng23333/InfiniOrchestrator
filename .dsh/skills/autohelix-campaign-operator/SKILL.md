@@ -157,6 +157,36 @@ Confirm before looping:
 - `promote.may_apply=false` / `stop_before_promote` → improve under editable
   scope only; **do not ship/land**.
 
+## Profiling vertex (generate the rank evidence before iteration 1)
+
+The rank file above does not appear on its own: it is produced by an
+**InfiniProfiler attribution run** (hcTracer `api,stream` trace over the
+fiducial workload → decode-window isolation → profiler split into HOST
+launch-submit / DEVICE kernel / SYNC-wait walls). When the InfiniOrchestrator
+measure warehouse is present on the campaign host, `bin/rank-promotion` /
+`emit-promo-facts` produce it. When it is not (remote campaign host,
+standalone suite), the controller **must self-generate it before iteration 1** —
+the loop refuses to pick a lever from `insufficient_evidence`, and the
+confirm checklist above fails closed on a stale or missing rank file.
+
+Methodology requirements (from the InfiniLM M7 attribution precedent):
+
+- Attribute per API **and** per kernel; every ranked lever entry must carry a
+  HOST/DEVICE/SYNC split (e.g. "attn 12 ms/tok: 9.1 device + 2.1 host launch
+  + 0.8 sync-wait"). An entry without attribution is `insufficient_evidence`.
+- Reclassify tracer `launch`-duration fields as **HOST submit** (they include
+  queue backpressure, not device time).
+- One-time init bursts (e.g. vendor stream-pool init ~tens of ms once per
+  process) are **never** amortized into per-token walls; isolate the steady
+  decode window (first token after the last graph instantiate).
+- Graph-replay dispatch is expected cheap — flag, don't chase.
+- Trace/attribution runs are **diagnostic only**: acceptance gates use
+  unprofiled observe walls; never promote or gate from instrumented walls.
+- Record attribution provenance (trace file, profiler mode — e.g.
+  `EXCLUSIVE_UNION_WITH_EXPLICIT_CORRELATION` — and the traced binary's
+  fingerprint) in `profile/` next to the rank file; re-run attribution after
+  any lever that moves the wall by ≥ its own noise floor.
+
 ## Source edit vs deploy knobs (hard)
 
 When `InfiniLM/` is in `scope.editable` **and** any of the following is true,
@@ -182,6 +212,36 @@ Ledger must record: `lever_kind: source` | `deploy_knob` (record
 paths under `InfiniLM/` that changed (`git diff --stat`); whether rebuild
 loaded the new bits into the candidate.
 
+## Profiling vertex (`profile/autohelix_request.json`)
+
+The invariant — exactly one `top_path` lever from ranked evidence, never from
+`insufficient_evidence` — presumes the rank file exists with real
+attributions. On warehouse-backed campaign hosts, `bin/rank-promotion` /
+`emit-promo-facts` produce it; you only verify it (InfiniProfiler tip matches
+the intended pin; a real `top_path`, not stale `insufficient_evidence`). On
+standalone suites you must **self-generate the vertex before iteration 1**
+(InfiniLM M7 attribution methodology,
+`EXCLUSIVE_UNION_WITH_EXPLICIT_CORRELATION`):
+
+1. hcTracer `api,stream` trace over the fiducial workload; isolate the steady
+   decode window (first token after the last graph instantiate).
+2. Attribute per API and per kernel; split into **HOST** (launch submit,
+   sync-wait), **DEVICE** (kernels), **SYNC** walls.
+3. Pitfalls: tracer `launch` durations are host submit (queue backpressure),
+   not device time; one-time init bursts (vendor stream-pool init, tens of ms
+   once per process) must never amortize into per-token walls; graph-replay
+   dispatch is expected cheap.
+4. Every ranked lever entry carries its HOST/DEVICE/SYNC split; an entry
+   without attribution is `insufficient_evidence`.
+5. Record attribution provenance (trace file, profiler mode, traced binary
+   fingerprint) under `profile/`.
+
+Attribution is **diagnostic only**: ranking and lever choice read it, but
+gates compare unprofiled observe walls — never gate or promote from
+instrumented walls. Re-run the vertex when a lever moves the wall by >= its
+own noise floor (rankings shift), after a host move, or after a candidate
+rebuild that changes the executed-op profile.
+
 ## Soft-loop algorithm
 
 For `iter = 1 .. budget.iterations`:
@@ -195,8 +255,10 @@ For `iter = 1 .. budget.iterations`:
    goal-meting observation), human ship only. Budget exhausted → stop, write
    STATUS.
 3. **Rank input** — read suite `profile/autohelix_request.json` /
-   `facts/backlog.json`. Apply **exactly one** `top_path` lever. Do not
-   invent wall ratios or invent graph levers from `insufficient_evidence`.
+   `facts/backlog.json`; if absent or stale, self-generate the profiling
+   vertex first (see Profiling vertex). Apply **exactly one** `top_path`
+   lever. Do not invent wall ratios or invent graph levers from
+   `insufficient_evidence`.
 4. **Edit** — change only files under `scope.editable`. For source-required
    paths, produce a real `InfiniLM/` diff for that one mechanism. Leave
    measure scripts, `autohelix/` protocol body (except intentional

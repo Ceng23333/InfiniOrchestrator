@@ -115,6 +115,46 @@ soft cap, raw traces refused; every staged artifact hash-recorded) and compute
 every number on the review page. Boundaries: re-sync before ranking input;
 review pages are chat-glance surfaces, not the campaign record.
 
+## Profiling vertex (`profile/autohelix_request.json`)
+
+The soft loop's invariant — exactly one `top_path` lever chosen from ranked
+evidence, never from `insufficient_evidence` — presumes the rank file exists
+with real attributions. That file is produced by the **profiling vertex**: an
+InfiniProfiler attribution run over the fiducial workload.
+
+- **With the measure warehouse present** (campaign host runs the
+  InfiniOrchestrator tools): `bin/rank-promotion` / `emit-promo-facts` produce
+  and warehouse the rank evidence; the DSH controller skills only verify it
+  ("InfiniProfiler tip matches the intended pin"; rank file has a real
+  `top_path`).
+- **Standalone suites** (remote campaign host, no warehouse): the controller
+  must **self-generate the vertex before iteration 1**. Methodology
+  (InfiniLM M7 attribution precedent, `EXCLUSIVE_UNION_WITH_EXPLICIT_CORRELATION`):
+  1. hcTracer `api,stream` trace over the fiducial workload; isolate the
+     steady decode window (first token after the last graph instantiate).
+  2. Attribute per API and per kernel, split into **HOST** (launch submit,
+     sync-wait), **DEVICE** (kernels), **SYNC** walls.
+  3. Pitfalls: tracer `launch` durations are host submit (queue backpressure),
+     not device time; one-time init bursts (vendor stream-pool init, tens of
+     ms once per process) must never amortize into per-token walls;
+     graph-replay dispatch is expected cheap.
+  4. Every ranked lever entry carries its HOST/DEVICE/SYNC split; an entry
+     without attribution is `insufficient_evidence`.
+  5. Record attribution provenance (trace file, profiler mode, traced binary
+     fingerprint) in `profile/`.
+- Attribution is **diagnostic only**: ranking and lever choice read it, but
+  acceptance gates compare unprofiled observe walls; never gate or promote
+  from instrumented walls.
+- Re-run the vertex when a lever moves the wall by ≥ its own noise floor
+  (rankings shift), and after a host move or candidate rebuild that changes
+  the executed-op profile.
+
+The DSH controller skills
+([`autohelix-campaign-operator`](../../.dsh/skills/autohelix-campaign-operator/SKILL.md),
+[`autohelix-protocol-reference`](../../.dsh/skills/autohelix-protocol-reference/SKILL.md))
+carry the condensed operator form of this contract in their "Profiling vertex"
+sections.
+
 ## Relationship to `autohelix run`
 
 The DSH soft-harness replaces the harness **agent/controller**: it runs the
