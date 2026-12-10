@@ -34,6 +34,30 @@ Template checked in at [examples/review/index.html](examples/review/index.html) 
 }
 ```
 
+### Embedding & foreign origins (GUI/Canvas)
+
+The page renders anywhere, but **Fetch latest** issues a browser `fetch()`
+from the page's origin. It fails when the page is opened under `file://`
+(browser blocks fetch) or embedded/served by a foreign origin (e.g. a
+GUI/Canvas panel) while `sources[].url` is relative — the fetch resolves
+against the embedding origin, which has no facts. Symptom: nothing loads,
+status shows `Fetch failed: ... Failed to fetch`.
+
+Remedies:
+
+1. Serve `review/` over HTTP and open the page on that origin:
+   `python -m http.server 8765 --directory review` → open
+   `http://127.0.0.1:8765/index.html`.
+2. For foreign-origin embedding, serve with CORS headers and set
+   `sources[].url` to the absolute URL. Checked-in utility:
+   [examples/review/serve_with_cors.py](examples/review/serve_with_cors.py)
+   (`python3 serve_with_cors.py 8765 --directory review`), then in
+   `fetch-config.json`:
+   `{ "id": "local", "url": "http://127.0.0.1:8765/facts.json" }`.
+
+The template surfaces the failure reason (page origin + cause) in the status
+line next to **Fetch latest**.
+
 Browser load order:
 
 1. Load `fetch-config.json` (fallback: built-in `facts.json` source)

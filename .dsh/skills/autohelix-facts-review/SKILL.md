@@ -52,3 +52,24 @@ or re-emit the envelope with `harness/bin/parse-promo-facts`.
   artifacts and the warehouse stay authoritative.
 - Never promote from profiled walls; the review page shows the `profiled`
   marker and gates, and the loop skill's rules still apply.
+
+
+### Serving & foreign-origin embeds (fetch that actually works)
+
+`Fetch latest` runs a browser `fetch()` from the page's origin. Relative
+`sources[].url` values only work when the page is opened over HTTP from the
+review directory itself. Two failure modes to avoid:
+
+- `file://` — the browser blocks fetch entirely; the page falls back to the
+  embedded snapshot.
+- Foreign-origin embeds (GUI/Canvas panels) — a relative URL resolves against
+  the embedding origin (no facts there): silent `Failed to fetch`.
+
+Emit `fetch-config.json` with a relative URL for same-directory serving, and
+when the consumer embeds the page in a foreign origin, set `sources[].url` to
+an absolute URL and serve the directory with CORS headers
+(`Access-Control-Allow-Origin: *`) — checked-in utility:
+`examples/review/serve_with_cors.py`. Surface the remedy in the page's fetch
+status (the template does this in `explainFetchFailure`).
+
+Browser load order:
