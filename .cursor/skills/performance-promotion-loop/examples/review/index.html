@@ -683,7 +683,11 @@
         return "Fetch failed: " + msg + " · relative parent path not visible when the server root is review/. Use source 'local' (facts.json) or serve the suite root.";
       }
       if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) {
-        return "Fetch failed: network/CORS for " + (url || src && src.url || "facts") + ". Confirm HTTP server is up and URL is same-origin.";
+        var origin = location.origin;
+        return "Fetch failed: network/CORS for " + (url || (src && src.url) || "facts") +
+          " \u00b7 page origin: " + origin +
+          ". Remedies: (1) serve review/ over HTTP and open the page on that origin: python -m http.server 8765 --directory review, then open http://127.0.0.1:8765/index.html;" +
+          " (2) for foreign-origin embedding (GUI/Canvas), serve the directory with CORS headers (Access-Control-Allow-Origin: *) and set sources[].url to the absolute URL.";
       }
       return "Fetch failed: " + msg;
     }
