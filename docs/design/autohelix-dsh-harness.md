@@ -158,6 +158,36 @@ InfiniProfiler attribution run over the fiducial workload.
   (rankings shift), and after a host move or candidate rebuild that changes
   the executed-op profile.
 
+### No-surpass refinement loop (profile → compare → hypothesize → one lever)
+
+`downstream: "trace"` means the goal is not met; that is the loop's working
+state, and each pass through it follows one fixed cycle before source is
+touched again:
+
+1. **Unprofiled observe (gate walls).** The gate observation always runs
+   with the profiler off; its walls — and the ledger record certifying them
+   against the baseline trace — are the only acceptance evidence.
+2. **Profiled observe (attribution).** Re-run the same fiducial observe
+   with the profiler attached (hcTracer `api,stream`). Instrumented walls
+   are diagnostic only: they never enter the ledger as gate evidence and
+   never gate or promote.
+3. **Deep dive from trace comparison.** Feed the certified ledger through
+   `autohelix_trace_compare`: per-lever `metrics_before → metrics_after`
+   deltas, cross-iteration step deltas, plus the HOST/DEVICE/SYNC split of
+   the two nearest vertex runs. The hypothesis must name where the wall
+   actually moved (host submit, sync-wait, or kernel) and why the previous
+   lever under-delivered.
+4. **Apply one lever on the hypothesis.** Pick exactly one `top_path`
+   lever consistent with the attribution; edit, rebuild, run hard
+   constraints, and return to step 1. If the ledger deltas and the
+   attribution together cannot localize the wall, the state is
+   `insufficient_evidence`: regenerate the profiling vertex instead of
+   guessing a lever.
+
+Re-run the vertex whenever a lever moved the wall by ≥ its own noise floor
+(rankings shift), and after a host move or candidate rebuild that changes
+the executed-op profile.
+
 The DSH controller skills
 ([`autohelix-campaign-operator`](../../.dsh/skills/autohelix-campaign-operator/SKILL.md),
 [`autohelix-protocol-reference`](../../.dsh/skills/autohelix-protocol-reference/SKILL.md))

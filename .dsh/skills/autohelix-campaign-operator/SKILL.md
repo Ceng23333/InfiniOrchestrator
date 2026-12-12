@@ -292,6 +292,25 @@ Load_AH_yaml → Observe → Parse_##autohelix
   → re-observe → metric_gates → accept|revert → next
 ```
 
+### No-surpass refinement (profile → compare → hypothesize → one lever)
+
+`downstream: "trace"` = goal not met. Before touching source again, run the
+fixed cycle:
+
+1. **Unprofiled observe** (profiler off) — the gate walls; the only
+   acceptance evidence, certified against the baseline trace.
+2. **Profiled observe** — same fiducial command with hcTracer attached.
+   Instrumented walls are diagnostic only: never ledgered, never gated.
+3. **Deep dive** — run `autohelix_trace_compare` on the certified ledger:
+   per-lever before→after deltas + cross-iteration step deltas, read
+   against the HOST/DEVICE/SYNC split of the two nearest vertex runs. The
+   hypothesis must name where the wall moved (host submit / sync-wait /
+   kernel) and why the previous lever under-delivered.
+4. **Apply exactly one** `top_path` lever consistent with the hypothesis;
+   edit → rebuild → hard constraints → back to step 1. If deltas +
+   attribution cannot localize the wall, it is `insufficient_evidence` —
+   regenerate the profiling vertex, do not guess a lever.
+
 ## Competing controllers
 
 Before starting the soft loop, ensure no live `autohelix run` owns the same
