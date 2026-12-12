@@ -160,7 +160,7 @@ Confirm before looping:
 ## Profiling vertex (generate the rank evidence before iteration 1)
 
 The rank file above does not appear on its own: it is produced by an
-**InfiniProfiler attribution run** (hcTracer `api,stream` trace over the
+**InfiniProfiler attribution run** (`api,stream` trace over the
 fiducial workload → decode-window isolation → profiler split into HOST
 launch-submit / DEVICE kernel / SYNC-wait walls). When the InfiniOrchestrator
 measure warehouse is present on the campaign host, `bin/rank-promotion` /
@@ -223,7 +223,7 @@ standalone suites you must **self-generate the vertex before iteration 1**
 (InfiniLM M7 attribution methodology,
 `EXCLUSIVE_UNION_WITH_EXPLICIT_CORRELATION`):
 
-1. hcTracer `api,stream` trace over the fiducial workload; isolate the steady
+1. InfiniProfiler `api,stream` trace over the fiducial workload; isolate the steady
    decode window (first token after the last graph instantiate).
 2. Attribute per API and per kernel; split into **HOST** (launch submit,
    sync-wait), **DEVICE** (kernels), **SYNC** walls.
@@ -299,7 +299,8 @@ fixed cycle:
 
 1. **Unprofiled observe** (profiler off) — the gate walls; the only
    acceptance evidence, certified against the baseline trace.
-2. **Profiled observe** — same fiducial command with hcTracer attached.
+2. **Profiled observe** — same fiducial command with InfiniProfiler attached
+   (`api,stream` trace + HOST/DEVICE/SYNC attribution).
    Instrumented walls are diagnostic only: never ledgered, never gated.
 3. **Deep dive** — run `autohelix_trace_compare` on the certified ledger:
    per-lever before→after deltas + cross-iteration step deltas, read

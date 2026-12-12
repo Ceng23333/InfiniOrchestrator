@@ -61,7 +61,7 @@ wiring broken — fix and re-observe).
 - Exactly one lever (`top_path`) per iteration, chosen from ranked evidence
   (`profile/autohelix_request.json`, `facts/backlog.json`), never from
   `insufficient_evidence`. The rank file is produced by the **InfiniProfiler
-  attribution vertex** (hcTracer trace + profiler HOST/DEVICE/SYNC split over
+  attribution vertex** (InfiniProfiler `api,stream` trace + HOST/DEVICE/SYNC split over
   the fiducial workload) — see the harness doc's "Profiling vertex" section;
   when no measure warehouse exists on the host, the controller generates it
   before iteration 1, and every ranked entry must carry that attribution.

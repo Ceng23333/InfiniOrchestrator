@@ -139,7 +139,7 @@ InfiniProfiler attribution run over the fiducial workload.
 - **Standalone suites** (remote campaign host, no warehouse): the controller
   must **self-generate the vertex before iteration 1**. Methodology
   (InfiniLM M7 attribution precedent, `EXCLUSIVE_UNION_WITH_EXPLICIT_CORRELATION`):
-  1. hcTracer `api,stream` trace over the fiducial workload; isolate the
+  1. InfiniProfiler `api,stream` trace over the fiducial workload; isolate the
      steady decode window (first token after the last graph instantiate).
   2. Attribute per API and per kernel, split into **HOST** (launch submit,
      sync-wait), **DEVICE** (kernels), **SYNC** walls.
@@ -168,7 +168,7 @@ touched again:
    with the profiler off; its walls — and the ledger record certifying them
    against the baseline trace — are the only acceptance evidence.
 2. **Profiled observe (attribution).** Re-run the same fiducial observe
-   with the profiler attached (hcTracer `api,stream`). Instrumented walls
+   with InfiniProfiler attached (`api,stream` trace + HOST/DEVICE/SYNC attribution). Instrumented walls
    are diagnostic only: they never enter the ledger as gate evidence and
    never gate or promote.
 3. **Deep dive from trace comparison.** Feed the certified ledger through
