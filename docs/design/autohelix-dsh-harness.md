@@ -57,6 +57,15 @@ Beyond the source-edit-spec-2 verdicts:
   `metrics_after` (the goal-meting observation), no `metrics_before`, no
   paths.
 - `lever_kind: "none"` — observe-only / stop records.
+- **Baseline trace is required for comparison.** `accept`,
+  `metrics_reject`, and `surpass_stop` are comparison verdicts: their walls
+  are only comparable when they provably ran against the pinned baseline.
+  The record must carry `baseline: {path, integrity}` (copied from the
+  `autohelix_observe` result), and the trace tool appends only after finding
+  a `reference` event stamped with exactly that integrity in the baseline's
+  sibling `-trace.jsonl`. Numbers observed through a raw shell produce no
+  reference event and can therefore never be certified into the ledger; a
+  record without this provenance is rejected unwritten.
 
 Everything else is unchanged: `accept` requires before/after metric maps;
 `constraint_failed` requires `failed_constraint`; `lever_kind: "source"`
