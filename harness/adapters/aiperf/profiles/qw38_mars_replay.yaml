@@ -1,0 +1,16 @@
+# Site profile for metax-152 (Qw38-mars-profile): ci_mooncake_replay with the
+# local weights path for the offline tokenizer. Trace/workload identical to the
+# upstream CI profile; only extra_args differ.
+name: qw38_mars_replay
+model: Qwen3.8-27B
+endpoint_type: chat
+streaming: true
+fixed_schedule: true
+custom_dataset_type: mooncake_trace
+input_file: ../traces/ci_mooncake_short.jsonl
+timeout_sec: 7200
+# metax-152 host path (weights read-only mount)
+extra_args:
+  - "--tokenizer"
+  - "/data-aisoft/mechdancer/models/Qwen3.8-27B"
+  - "--tokenizer-trust-remote-code"

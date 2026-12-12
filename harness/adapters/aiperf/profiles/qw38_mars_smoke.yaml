@@ -1,0 +1,14 @@
+# Site profile for metax-152 (Qw38-mars-profile): ci_mooncake_smoke with the
+# local weights path for the offline tokenizer. Trace identical to upstream CI smoke.
+name: qw38_mars_smoke
+model: Qwen3.8-27B
+endpoint_type: chat
+streaming: true
+fixed_schedule: true
+custom_dataset_type: mooncake_trace
+input_file: ../traces/ci_mooncake_smoke.jsonl
+timeout_sec: 7200
+extra_args:
+  - "--tokenizer"
+  - "/data-aisoft/mechdancer/models/Qwen3.8-27B"
+  - "--tokenizer-trust-remote-code"

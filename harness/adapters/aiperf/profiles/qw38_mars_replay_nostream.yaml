@@ -1,0 +1,14 @@
+# Site profile for metax-152: mooncake replay with streaming DISABLED —
+# diagnostic variant to isolate the SSE/streaming interaction.
+name: qw38_mars_replay_nostream
+model: Qwen3.8-27B
+endpoint_type: chat
+streaming: false
+fixed_schedule: true
+custom_dataset_type: mooncake_trace
+input_file: ../traces/ci_mooncake_short.jsonl
+timeout_sec: 7200
+extra_args:
+  - "--tokenizer"
+  - "/data-aisoft/mechdancer/models/Qwen3.8-27B"
+  - "--tokenizer-trust-remote-code"
