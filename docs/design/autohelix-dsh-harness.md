@@ -127,9 +127,17 @@ review pages are chat-glance surfaces, not the campaign record.
 ## Profiling vertex (`profile/autohelix_request.json`)
 
 The soft loop's invariant — exactly one `top_path` lever chosen from ranked
-evidence, never from `insufficient_evidence` — presumes the rank file exists
-with real attributions. That file is produced by the **profiling vertex**: an
-InfiniProfiler attribution run over the fiducial workload.
+evidence, never from `insufficient_evidence` — is a **HARD CONSTRAINT** of
+the harness as of 2026-12-12 (operator direction): the trace layer
+mechanically refuses any source-lever ledger record (`accept`,
+`metrics_reject`, `constraint_failed`) that does not carry real vertex
+provenance — `vertex.top_path`, `vertex.top_path_status` ≠
+`insufficient_evidence`, non-empty `vertex.attribution_source`, and
+`record.lever == vertex.top_path`. Without the vertex the ledger duty stays
+open and no iteration can be certified; the campaign cannot proceed past
+iteration 0 on vibes. That file is produced by the **profiling vertex**: an
+InfiniProfiler (or standalone hcTracer) attribution run over the fiducial
+workload.
 
 - **With the measure warehouse present** (campaign host runs the
   InfiniOrchestrator tools): `bin/rank-promotion` / `emit-promo-facts` produce

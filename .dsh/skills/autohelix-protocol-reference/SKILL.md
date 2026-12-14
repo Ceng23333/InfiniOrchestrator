@@ -60,7 +60,11 @@ wiring broken — fix and re-observe).
 
 - Exactly one lever (`top_path`) per iteration, chosen from ranked evidence
   (`profile/autohelix_request.json`, `facts/backlog.json`), never from
-  `insufficient_evidence`. The rank file is produced by the **InfiniProfiler
+  `insufficient_evidence` — **hard-enforced since 2026-12-12**: the trace
+  vertex gate rejects source-lever `accept` / `metrics_reject` /
+  `constraint_failed` records lacking `vertex` provenance (or whose `lever`
+  ≠ `vertex.top_path`); the record writes nothing. The rank file is produced
+  by the **InfiniProfiler
   attribution vertex** (InfiniProfiler `api,stream` trace + HOST/DEVICE/SYNC split over
   the fiducial workload) — see the harness doc's "Profiling vertex" section;
   when no measure warehouse exists on the host, the controller generates it

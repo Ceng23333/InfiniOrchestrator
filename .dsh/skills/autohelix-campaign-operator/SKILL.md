@@ -215,11 +215,15 @@ loaded the new bits into the candidate.
 ## Profiling vertex (`profile/autohelix_request.json`)
 
 The invariant — exactly one `top_path` lever from ranked evidence, never from
-`insufficient_evidence` — presumes the rank file exists with real
-attributions. On warehouse-backed campaign hosts, `bin/rank-promotion` /
-`emit-promo-facts` produce it; you only verify it (InfiniProfiler tip matches
-the intended pin; a real `top_path`, not stale `insufficient_evidence`). On
-standalone suites you must **self-generate the vertex before iteration 1**
+`insufficient_evidence` — is a **HARD GATE** as of 2026-12-12: `autohelix_trace`
+rejects any source-lever record (`accept` / `metrics_reject` /
+`constraint_failed`) without `vertex` provenance (`top_path`,
+`top_path_status` ≠ `insufficient_evidence`, `attribution_source`), and
+requires `lever == vertex.top_path`. On warehouse-backed campaign hosts,
+`bin/rank-promotion` / `emit-promo-facts` produce it; you only verify it
+(InfiniProfiler tip matches the intended pin; a real `top_path`, not stale
+`insufficient_evidence`). On standalone suites you must **self-generate the
+vertex before iteration 1 or no trace call will ever succeed**
 (InfiniLM M7 attribution methodology,
 `EXCLUSIVE_UNION_WITH_EXPLICIT_CORRELATION`):
 
