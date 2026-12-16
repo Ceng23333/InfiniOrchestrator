@@ -65,11 +65,46 @@ def load_campaign(path: str | Path) -> dict:
         raise CampaignError("observables: at least one entry required")
 
     gates = (doc.get("acceptance") or {}).get("metric_gates") or []
+    degenerate = (doc.get("acceptance") or {}).get("degenerate") or []
     agent = doc.get("agent") or {}
     budget = doc.get("budget") or {}
     stop = doc.get("stop") or {}
     dash = doc.get("dashboard") or {}
     editable = doc.get("editable") or (doc.get("scope") or {}).get("editable") or []
+
+    # -- refined-harness extensions ------------------------------------
+    preflight = []
+    for i, p in enumerate(doc.get("preflight") or []):
+        preflight.append({
+            "command": str(_require(p, "command", f"preflight[{i}]")),
+            "timeout": int(p.get("timeout", 300)),
+            "where": p.get("where", where_default),
+            "label": p.get("label") or f"preflight-{i + 1}",
+            "expect_regex": p.get("expect_regex"),
+            "optional": bool(p.get("optional", False)),
+        })
+
+    lv = doc.get("lever_verifier") or {}
+    lever_verifier = None
+    if lv:
+        lever_verifier = {
+            "command": str(_require(lv, "command", "lever_verifier")),
+            "timeout": int(lv.get("timeout", 120)),
+            "where": lv.get("where", where_default),
+            "label": lv.get("label") or "lever-verifier",
+            "expect_regex": lv.get("expect_regex"),
+        }
+
+    permits = doc.get("permits") or {}
+    profiling = doc.get("profiling") or {}
+    prof_steps = []
+    for i, p in enumerate(profiling.get("on_move") or []):
+        prof_steps.append({
+            "command": str(_require(p, "command", f"profiling.on_move[{i}]")),
+            "timeout": int(p.get("timeout", 1800)),
+            "where": p.get("where", where_default),
+            "label": p.get("label") or f"profile-{i + 1}",
+        })
 
     return {
         "path": path,
@@ -84,7 +119,22 @@ def load_campaign(path: str | Path) -> dict:
             "metric_gates": [
                 {"metric": str(g["metric"]), "max_regression_pct": float(g.get("max_regression_pct", 10))}
                 for g in gates
-            ]
+            ],
+            "degenerate": [
+                {"metric": str(d["metric"]), "below": float(d["below"])} for d in degenerate
+            ],
+        },
+        # refined-harness extensions
+        "preflight": preflight,
+        "lever_verifier": lever_verifier,
+        "permits": {
+            "classes": [str(x) for x in (permits.get("classes") or [])],
+            "claimed": str(permits.get("claimed") or ""),
+        },
+        "profiling": {
+            "on_move": prof_steps,
+            "metric": profiling.get("metric"),
+            "move_pct": float(profiling.get("move_pct", 2.0)),
         },
         "stop": {
             "surpass_metric": stop.get("surpass_metric"),
